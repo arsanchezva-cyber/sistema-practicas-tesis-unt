@@ -1,0 +1,222 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model usuarios {
+  id            Int           @id @default(autoincrement())
+  email         String        @unique @db.VarChar(255)
+  password_hash String        @db.VarChar(255)
+  nombres       String        @db.VarChar(100)
+  apellidos     String        @db.VarChar(100)
+  rol           String        @db.VarChar(50)
+  activo        Boolean?      @default(true)
+  created_at    DateTime?     @default(now()) @db.Timestamp(6)
+  updated_at    DateTime?     @default(now()) @updatedAt @db.Timestamp(6)
+  docentes      docentes[]
+  estudiantes   estudiantes[]
+
+  @@map("usuarios")
+}
+
+model estudiantes {
+  id                   Int             @id @default(autoincrement())
+  usuario_id           Int
+  codigo_universitario String          @unique @db.VarChar(20)
+  escuela              String          @db.VarChar(100)
+  semestre             Int
+  telefono             String?         @db.VarChar(15)
+  direccion            String?
+  created_at           DateTime?       @default(now()) @db.Timestamp(6)
+  usuario              usuarios        @relation(fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  postulaciones        postulaciones[]
+  practicas            practicas[]
+  tesis                tesis[]
+
+  @@map("estudiantes")
+}
+
+model docentes {
+  id               Int             @id @default(autoincrement())
+  usuario_id       Int
+  especialidad     String?         @db.VarChar(100)
+  departamento     String?         @db.VarChar(100)
+  created_at       DateTime?       @default(now()) @db.Timestamp(6)
+  usuario          usuarios        @relation(fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  jurados_tesis    jurados_tesis[]
+  practicas_asesor practicas[]     @relation("AsesorAcademico")
+  tesis_principal  tesis[]         @relation("AsesorPrincipal")
+  tesis_secundario tesis[]         @relation("AsesorSecundario")
+
+  @@map("docentes")
+}
+
+model empresas {
+  id               Int                @id @default(autoincrement())
+  ruc              String             @unique @db.VarChar(11)
+  razon_social     String             @db.VarChar(200)
+  direccion        String?
+  telefono         String?            @db.VarChar(15)
+  email_contacto   String?            @db.VarChar(255)
+  created_at       DateTime?          @default(now()) @db.Timestamp(6)
+  convenios        convenios[]
+  ofertas_practica ofertas_practica[]
+
+  @@map("empresas")
+}
+
+model ofertas_practica {
+  id               Int             @id @default(autoincrement())
+  empresa_id       Int
+  titulo           String          @db.VarChar(200)
+  descripcion      String
+  requisitos       String?
+  fecha_inicio     DateTime        @db.Date
+  fecha_fin        DateTime        @db.Date
+  horas_requeridas Int
+  vacantes         Int?            @default(1)
+  estado           String?         @default("activa") @db.VarChar(50)
+  created_at       DateTime?       @default(now()) @db.Timestamp(6)
+  empresa          empresas        @relation(fields: [empresa_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  postulaciones    postulaciones[]
+  practicas        practicas[]
+
+  @@index([estado], map: "idx_ofertas_estado")
+  @@map("ofertas_practica")
+}
+
+model postulaciones {
+  id                Int              @id @default(autoincrement())
+  oferta_id         Int
+  estudiante_id     Int
+  fecha_postulacion DateTime?        @default(now()) @db.Timestamp(6)
+  estado            String?          @default("pendiente") @db.VarChar(50)
+  observaciones     String?
+  estudiante        estudiantes      @relation(fields: [estudiante_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  oferta            ofertas_practica @relation(fields: [oferta_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([oferta_id, estudiante_id])
+  @@index([estado], map: "idx_postulaciones_estado")
+  @@map("postulaciones")
+}
+
+model practicas {
+  id                  Int                 @id @default(autoincrement())
+  oferta_id           Int
+  estudiante_id       Int
+  asesor_academico_id Int?
+  fecha_inicio        DateTime?           @db.Date
+  fecha_fin           DateTime?           @db.Date
+  horas_completadas   Int?                @default(0)
+  estado              String?             @default("activa") @db.VarChar(50)
+  calificacion_final  Decimal?            @db.Decimal(5, 2)
+  created_at          DateTime?           @default(now()) @db.Timestamp(6)
+  informes_practica   informes_practica[]
+  asesor_academico    docentes?           @relation("AsesorAcademico", fields: [asesor_academico_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  estudiante          estudiantes         @relation(fields: [estudiante_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  oferta              ofertas_practica    @relation(fields: [oferta_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([estado], map: "idx_practicas_estado")
+  @@map("practicas")
+}
+
+model informes_practica {
+  id             Int       @id @default(autoincrement())
+  practica_id    Int
+  numero_informe Int
+  fecha          DateTime  @db.Date
+  descripcion    String?
+  horas          Decimal   @db.Decimal(5, 2)
+  archivo_url    String?   @db.VarChar(500)
+  estado         String?   @default("pendiente") @db.VarChar(50)
+  created_at     DateTime? @default(now()) @db.Timestamp(6)
+  practica       practicas @relation(fields: [practica_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([fecha], map: "idx_informes_practica_fecha")
+  @@map("informes_practica")
+}
+
+model tesis {
+  id                   Int                  @id @default(autoincrement())
+  titulo               String               @db.VarChar(300)
+  resumen              String?
+  estudiante_id        Int
+  asesor_principal_id  Int?
+  asesor_secundario_id Int?
+  fecha_registro       DateTime?            @default(now()) @db.Timestamp(6)
+  fecha_inicio         DateTime?            @db.Date
+  fecha_sustentacion   DateTime?            @db.Date
+  estado               String?              @default("en_desarrollo") @db.VarChar(50)
+  notal_final          Decimal?             @db.Decimal(5, 2)
+  actas_sustentacion   actas_sustentacion[]
+  avances_tesis        avances_tesis[]
+  jurados_tesis        jurados_tesis[]
+  asesor_principal     docentes?            @relation("AsesorPrincipal", fields: [asesor_principal_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  asesor_secundario    docentes?            @relation("AsesorSecundario", fields: [asesor_secundario_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  estudiante           estudiantes          @relation(fields: [estudiante_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([estado], map: "idx_tesis_estado")
+  @@map("tesis")
+}
+
+model jurados_tesis {
+  id         Int       @id @default(autoincrement())
+  tesis_id   Int
+  docente_id Int
+  rol        String?   @db.VarChar(50)
+  created_at DateTime? @default(now()) @db.Timestamp(6)
+  docente    docentes  @relation(fields: [docente_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tesis      tesis     @relation(fields: [tesis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tesis_id, docente_id])
+  @@map("jurados_tesis")
+}
+
+model avances_tesis {
+  id            Int       @id @default(autoincrement())
+  tesis_id      Int
+  titulo        String    @db.VarChar(200)
+  descripcion   String?
+  fecha_entrega DateTime  @db.Date
+  archivo_url   String?   @db.VarChar(500)
+  calificacion  Decimal?  @db.Decimal(5, 2)
+  observaciones String?
+  created_at    DateTime? @default(now()) @db.Timestamp(6)
+  tesis         tesis     @relation(fields: [tesis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([fecha_entrega], map: "idx_avances_tesis_fecha")
+  @@map("avances_tesis")
+}
+
+model actas_sustentacion {
+  id                 Int       @id @default(autoincrement())
+  tesis_id           Int
+  fecha_sustentacion DateTime  @db.Date
+  hora               DateTime  @db.Time(6)
+  lugar              String?   @db.VarChar(200)
+  observaciones      String?
+  url_acta_pdf       String?   @db.VarChar(500)
+  created_at         DateTime? @default(now()) @db.Timestamp(6)
+  tesis              tesis     @relation(fields: [tesis_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("actas_sustentacion")
+}
+
+model convenios {
+  id                Int       @id @default(autoincrement())
+  empresa_id        Int
+  numero_convenio   String    @unique @db.VarChar(50)
+  fecha_firma       DateTime  @db.Date
+  fecha_vencimiento DateTime? @db.Date
+  alcance           String?
+  archivo_url       String?   @db.VarChar(500)
+  estado            String?   @default("vigente") @db.VarChar(50)
+  created_at        DateTime? @default(now()) @db.Timestamp(6)
+  empresa           empresas  @relation(fields: [empresa_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("convenios")
+}
