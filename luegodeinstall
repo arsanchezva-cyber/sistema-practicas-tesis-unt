@@ -1,0 +1,7 @@
+# Iniciar backend
+cd C:\practicas-tesis-unt\backend
+npm run start:dev
+
+# Iniciar frontend (nueva terminal)
+cd C:\practicas-tesis-unt\frontend
+npm run dev
