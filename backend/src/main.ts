@@ -2,10 +2,17 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { join } from 'path';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const configService = app.get(ConfigService);
+  
+  // Servir archivos estáticos de uploads
+  app.useStaticAssets(join(process.cwd(), 'uploads'), {
+    prefix: '/uploads/',
+  });
   
   // CORS
   app.enableCors({
@@ -22,12 +29,6 @@ async function bootstrap() {
   const port = configService.get('PORT') || 4000;
   await app.listen(port);
   console.log(`🚀 Servidor corriendo en http://localhost:${port}`);
-  console.log(`📝 Endpoints disponibles:`);
-  console.log(`   GET  /estudiantes`);
-  console.log(`   GET  /empresas`);
-  console.log(`   POST /auth/login`);
-  console.log(`   GET  /practicas/ofertas`);
-  console.log(`   GET  /tesis`);
-  console.log(`   GET  /reportes/dashboard`);
+  console.log(`📁 Archivos estáticos en: ${join(process.cwd(), 'uploads')}`);
 }
 bootstrap();

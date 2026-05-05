@@ -47,18 +47,23 @@ export default function ReportesPage() {
     }
   };
 
-  const descargarPDF = async (tipo: string, params: string = '') => {
-    setDescargando(tipo);
-    try {
-      const url = `http://localhost:4000/reportes/pdf/${tipo}${params}`;
-      window.open(url, '_blank');
-    } catch (error) {
-      console.error('Error:', error);
-      alert('Error al descargar el reporte');
-    } finally {
-      setDescargando(null);
-    }
-  };
+ const descargarPDF = async (tipo: string, params: string = '') => {
+  setDescargando(tipo);
+  try {
+    const url = `http://localhost:4000/reportes/pdf/${tipo}${params}`;
+    const response = await fetch(url);
+    const data = await response.json();
+    
+    // Abrir la URL del PDF en nueva pestaña
+    window.open(data.url, '_blank');
+    
+  } catch (error) {
+    console.error('Error:', error);
+    alert('Error al generar el reporte');
+  } finally {
+    setDescargando(null);
+  }
+};
 
   const handleDescargarConFechas = () => {
     if (!fechaInicio || !fechaFin) {
